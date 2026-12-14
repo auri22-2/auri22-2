@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AirPets: Битва в облаках</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="sky-bg">
+    <div class="cloud cloud-1"></div>
+    <div class="cloud cloud-2"></div>
+    <div class="cloud cloud-3"></div>
+  </div>
+
+  <div class="app-container">
+    <!-- Верхняя панель -->
+    <header class="hud">
+      <div class="hud-left">
+        <h1 class="game-title" id="game-title">AirPets: Битва в облаках</h1>
+      </div>
+
+      <div class="hud-right">
+        <div class="stat-pill feed-pill">
+          <span class="pill-icon" id="feed-pill-icon"></span>
+          <span id="feed-label">Очки корма</span>:
+          <strong id="feed-count">10</strong>
+          <button type="button" class="sound-toggle" id="sound-toggle-btn" aria-label="Toggle sound" onclick="window.SoundFX.toggleMute();return false;"></button>
+        </div>
+        <div class="stat-pill level-pill">
+          <span class="pill-icon" id="level-pill-icon"></span>
+          <span id="level-label">Уровень</span>:
+          <strong id="level-count">1</strong>
+        </div>
+      </div>
+    </header>
+
+    <!-- Основная зона ангара -->
+    <main class="hangar-grid">
+      <!-- Левая / центральная часть: питомец на дроне и кормление -->
+      <section class="card pet-stage">
+        <div class="pet-badge" id="active-pet-name">Облачный Кот</div>
+
+        <div class="drone-wrapper" id="drone-wrapper">
+          <div class="drone-unit">
+            <div class="propeller prop-left"></div>
+            <div class="propeller prop-right"></div>
+            <div class="pet-avatar" id="active-pet-icon"></div>
+            <div class="drone-body">
+              <span class="drone-wing left"></span>
+              <span class="drone-core"></span>
+              <span class="drone-wing right"></span>
+            </div>
+          </div>
+          <div class="floating-layer" id="floating-layer"></div>
+        </div>
+
+        <button type="button" class="btn-feed" id="btn-feed">
+          <span class="btn-icon" id="feed-btn-icon"></span>
+          <span id="feed-btn-text">Кормить</span>
+        </button>
+
+        <!-- Коллекция питомцев -->
+        <div class="pets-collection" id="pets-collection"></div>
+        <div class="pet-drop-info" id="pet-drop-info" aria-live="polite"></div>
+        <button type="button" class="btn-pet-index" id="btn-pet-index"></button>
+      </section>
+
+      <!-- Правая часть: улучшения дрона -->
+      <section class="card upgrades-panel">
+        <h2 class="panel-title" id="upgrades-title">Улучшения дрона</h2>
+        <div class="upgrades-list" id="upgrades-list"></div>
+      </section>
+    </main>
+
+    <!-- Нижняя панель: выход в бой -->
+    <footer class="bottom-bar">
+      <button type="button" class="btn-battle" id="btn-battle">
+        <span class="btn-icon" id="battle-btn-icon"></span>
+        <span id="battle-btn-text">Бой</span>
+      </button>
+    </footer>
+  </div>
+
+  <div class="modal-overlay hidden" id="pet-index-modal" aria-hidden="true">
+    <section class="modal-card pet-index-modal" role="dialog" aria-modal="true" aria-labelledby="pet-index-title">
+      <h2 id="pet-index-title"></h2>
+      <div class="pet-index-list" id="pet-index-list"></div>
+      <button type="button" class="btn-continue" id="btn-close-pet-index"></button>
+    </section>
+  </div>
+
+  <div class="modal-overlay hidden" id="admin-modal" aria-hidden="true">
+    <section class="modal-card admin-panel" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+      <h2 id="admin-title"></h2>
+      <div class="admin-field">
+        <label id="admin-feed-label" for="admin-feed-amount"></label>
+        <div class="admin-control">
+          <input id="admin-feed-amount" type="number" min="1" max="1000000" step="1" value="100">
+          <button type="button" class="btn-continue" id="admin-feed-button"></button>
+        </div>
+      </div>
+      <div class="admin-field">
+        <label id="admin-pet-label" for="admin-pet"></label>
+        <select id="admin-pet"></select>
+        <label id="admin-pet-level-label" for="admin-pet-level"></label>
+        <div class="admin-control">
+          <input id="admin-pet-level" type="number" min="1" max="51" step="1" value="1">
+          <button type="button" class="btn-continue" id="admin-pet-button"></button>
+        </div>
+      </div>
+      <div class="admin-field">
+        <label id="admin-game-level-label" for="admin-game-level"></label>
+        <div class="admin-control">
+          <input id="admin-game-level" type="number" min="1" max="100" step="1" value="1">
+          <button type="button" class="btn-continue" id="admin-game-level-button"></button>
+        </div>
+      </div>
+      <p class="admin-status" id="admin-status" aria-live="polite"></p>
+      <button type="button" class="btn-continue" id="admin-close-button"></button>
+    </section>
+  </div>
+
+  <script src="sprites.js"></script>
+  <script src="sound.js"></script>
+  <script src="i18n.js"></script>
+  <script src="state.js"></script>
+  <script src="poki-sdk.js"></script>
+  <script src="battle.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
