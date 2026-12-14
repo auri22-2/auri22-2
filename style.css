@@ -844,9 +844,20 @@ body.final-boss-menu {
 
 /* Адаптация под смартфоны */
 @media (max-width: 768px) {
+  .app-container {
+    padding-bottom: 84px;
+  }
   .hangar-grid {
     grid-template-columns: 1fr;
     overflow-y: auto;
+  }
+  .btn-battle {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 14px;
+    width: auto;
+    z-index: 40;
   }
   .game-title {
     font-size: 1.05rem;
