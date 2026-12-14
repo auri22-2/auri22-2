@@ -845,7 +845,7 @@ body.final-boss-menu {
 /* Адаптация под смартфоны */
 @media (max-width: 768px) {
   .app-container {
-    padding-bottom: 84px;
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   }
   .hangar-grid {
     grid-template-columns: 1fr;
@@ -855,7 +855,7 @@ body.final-boss-menu {
     position: fixed;
     left: 16px;
     right: 16px;
-    bottom: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     width: auto;
     z-index: 40;
   }
