@@ -254,7 +254,7 @@ document.addEventListener("DOMContentLoaded", function () {
     elBtnBattle.disabled = game.campaignCompleted;
     elBtnPetIndex.innerHTML = getSVG("book") + " " + window.t("pet_index_button");
     document.querySelectorAll(".cloud").forEach(function (cloud) {
-      cloud.innerHTML = getSVG("storm_cloud");
+      cloud.innerHTML = getSVG("cloud_bg");
     });
     document.querySelector(".drone-core").innerHTML = getSVG("ufo_player");
     elUpgradesTitle.textContent = window.t("upgrades_title");

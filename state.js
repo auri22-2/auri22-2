@@ -122,12 +122,19 @@ window.GameState.prototype.save=function(){
   }catch(e){console.error("Save error:",e.message);return false}
 };
 
-// Feed pet: level-scaled base gain, saves progress
+// Feed pet: level-scaled base gain, saves progress, with pet bonus multiplier
 window.GameState.prototype.feedPet=function(){
-  const gain=1+Math.floor(this.level/3);
-  this.feedPoints+=gain;
+  const baseGain = 1 + Math.floor(this.level/3);
+  const pet = PETS_DB[this.activePetId];
+  let gain = baseGain;
+  if (pet && pet.bonusStat === "feedPointsMultiplier") {
+    const upgradeInfo = this.getPetUpgradeInfo(this.activePetId);
+    const multiplier = pet.bonusValue * (1 + upgradeInfo.bonusPercent / 100);
+    gain = Math.round(baseGain * multiplier);
+  }
+  this.feedPoints += gain;
   this.save();
-  return this.feedPoints;
+  return gain;
 };
 
 // Get upgrade cost from the current level of the selected drone stat.
