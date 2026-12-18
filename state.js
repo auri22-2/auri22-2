@@ -5,6 +5,8 @@
 
 const MAX_GAME_LEVEL=100;
 const MAX_DRONE_STAT_LEVELS={speed:15,armor:20,weapon:12};
+const MAX_FEED_ENERGY=15;
+const ENERGY_REGEN_MS=20000;
 const PET_RARITIES={
   common:{id:"common",nameKey:"rarity_common",color:"#94a3b8",weight:60},
   rare:{id:"rare",nameKey:"rarity_rare",color:"#3b82f6",weight:25},
@@ -63,10 +65,14 @@ window.MAX_LEGENDARY_PITY=MAX_LEGENDARY_PITY;
 window.MAX_GAME_LEVEL=MAX_GAME_LEVEL;
 window.MAX_PET_UPGRADE_LEVEL=MAX_PET_UPGRADE_LEVEL;
 window.DRONE_STAT_MAX_LEVELS=MAX_DRONE_STAT_LEVELS;
+window.MAX_FEED_ENERGY=MAX_FEED_ENERGY;
+window.ENERGY_REGEN_MS=ENERGY_REGEN_MS;
 
 window.GameState=function(){
   this.feedPoints=10;
   this.level=1;
+  this.feedEnergy=MAX_FEED_ENERGY;
+  this.lastEnergyTimestamp=Date.now();
   this.campaignCompleted=false;
   this.consecutiveLosses=0;
   this.activePetId="cloud_cat";
@@ -85,6 +91,8 @@ window.GameState.prototype._initStorage=function(){
       const s=JSON.parse(d);
       if(s.feedPoints!==undefined)this.feedPoints=s.feedPoints;
       if(s.level!==undefined)this.level=Math.max(1,Math.min(MAX_GAME_LEVEL,Math.floor(Number(s.level))||1));
+      if(Number.isFinite(s.feedEnergy))this.feedEnergy=Math.max(0,Math.min(MAX_FEED_ENERGY,Math.floor(s.feedEnergy)));
+      if(Number.isFinite(s.lastEnergyTimestamp))this.lastEnergyTimestamp=s.lastEnergyTimestamp;
       this.campaignCompleted=s.campaignCompleted===true;
       if(this.campaignCompleted)this.level=MAX_GAME_LEVEL;
       if(Number.isInteger(s.consecutiveLosses))this.consecutiveLosses=Math.max(0,s.consecutiveLosses);
@@ -101,6 +109,7 @@ window.GameState.prototype._initStorage=function(){
       }
       if(this.activePetId&&!this.unlockedPets.includes(this.activePetId))this.activePetId=this.unlockedPets[0];
     }
+    this.updateEnergy();
   }catch(e){console.warn("Corrupted state, using defaults:",e.message)}
 };
 
@@ -110,6 +119,8 @@ window.GameState.prototype.save=function(){
     localStorage.setItem("airpets_game_v1",JSON.stringify({
       feedPoints:this.feedPoints,
       level:this.level,
+      feedEnergy:this.feedEnergy,
+      lastEnergyTimestamp:this.lastEnergyTimestamp,
       campaignCompleted:this.campaignCompleted,
       consecutiveLosses:this.consecutiveLosses,
       activePetId:this.activePetId,
@@ -124,6 +135,11 @@ window.GameState.prototype.save=function(){
 
 // Feed pet: level-scaled base gain, saves progress, with pet bonus multiplier
 window.GameState.prototype.feedPet=function(){
+  this.updateEnergy();
+  if(this.feedEnergy<=0){
+    this.save();
+    return 0;
+  }
   const baseGain = 1 + Math.floor(this.level/3);
   const pet = PETS_DB[this.activePetId];
   let gain = baseGain;
@@ -133,14 +149,50 @@ window.GameState.prototype.feedPet=function(){
     gain = Math.round(baseGain * multiplier);
   }
   this.feedPoints += gain;
+  this.feedEnergy -= 1;
   this.save();
   return gain;
+};
+
+window.GameState.prototype.updateEnergy=function(){
+  const now=Date.now();
+  const elapsed=Math.max(0,now-(Number.isFinite(this.lastEnergyTimestamp)?this.lastEnergyTimestamp:now));
+  if(this.feedEnergy>=MAX_FEED_ENERGY){
+    this.lastEnergyTimestamp=now;
+    return this.feedEnergy;
+  }
+  const recovered=Math.floor(elapsed/ENERGY_REGEN_MS);
+  if(recovered>0){
+    this.feedEnergy=Math.min(MAX_FEED_ENERGY,this.feedEnergy+recovered);
+    this.lastEnergyTimestamp=(Number.isFinite(this.lastEnergyTimestamp)?this.lastEnergyTimestamp:now)+recovered*ENERGY_REGEN_MS;
+  }
+  if(this.feedEnergy>=MAX_FEED_ENERGY)this.lastEnergyTimestamp=now;
+  return this.feedEnergy;
+};
+
+window.GameState.prototype.refillEnergy=function(){
+  this.feedEnergy=MAX_FEED_ENERGY;
+  this.lastEnergyTimestamp=Date.now();
+  this.save();
+  return this.feedEnergy;
 };
 
 // Get upgrade cost from the current level of the selected drone stat.
 window.GameState.prototype.getUpgradeCost=function(statName){
   const statLevel=this.drone&&this.drone[statName]?this.drone[statName]:1;
-  return Math.floor(10*Math.pow(statLevel,1.45));
+  return Math.floor(8*Math.pow(statLevel,1.35));
+}
+
+// Convert excess feed points into a random pet duplicate (endgame sink)
+window.GameState.prototype.buyPetDuplicate=function(){
+  const cost = 150;
+  if (this.feedPoints < cost) {
+    return { success: false, error: "not enough feed points", required: cost, remaining: this.feedPoints };
+  }
+  this.feedPoints -= cost;
+  this.save();
+  const unlocked = this.unlockRandomPet();
+  return { success: true, unlocked: unlocked, remaining: this.feedPoints };
 }
 
 // Upgrade drone if enough points

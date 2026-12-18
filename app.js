@@ -33,6 +33,7 @@ document.addEventListener("DOMContentLoaded", function () {
   const elBtnFeed = document.getElementById("btn-feed");
   const elFeedBtnText = document.getElementById("feed-btn-text");
   const elFeedBtnIcon = document.getElementById("feed-btn-icon");
+  const elBossProgress = document.getElementById("boss-progress");
   const elPetsCollection = document.getElementById("pets-collection");
   const elUpgradesTitle = document.getElementById("upgrades-title");
   const elUpgradesList = document.getElementById("upgrades-list");
@@ -54,6 +55,8 @@ document.addEventListener("DOMContentLoaded", function () {
   const elAdminGameLevelButton = document.getElementById("admin-game-level-button");
   const elAdminStatus = document.getElementById("admin-status");
   const elAdminCloseButton = document.getElementById("admin-close-button");
+  const elBtnBuyPet = document.getElementById("btn-buy-pet");
+  const elBuyPetResult = document.getElementById("buy-pet-result");
   let adminFocusReturn = null;
   let battleStartPending = false;
 
@@ -62,6 +65,8 @@ document.addEventListener("DOMContentLoaded", function () {
     { key: "armor", labelKey: "stat_armor", icon: "stat_armor" },
     { key: "weapon", labelKey: "stat_weapon", icon: "stat_weapon" }
   ];
+
+  const BUY_PET_COST = 150;
 
   function getPetBonusDescription(pet) {
     const descriptions = {
@@ -247,7 +252,26 @@ document.addEventListener("DOMContentLoaded", function () {
     elLevelLabel.textContent = window.t("level_label");
     elLevelCount.textContent = game.level;
     elFeedBtnIcon.innerHTML = getSVG("meat");
-    elFeedBtnText.textContent = window.t("feed_btn");
+    if (game.feedEnergy <= 0) {
+      elBtnFeed.classList.add("energy-empty");
+      elFeedBtnText.textContent = window.t("refill_energy_ad");
+    } else {
+      elBtnFeed.classList.remove("energy-empty");
+      elFeedBtnText.textContent = window.t("feed_btn") + " (" + game.feedEnergy + "/" + window.MAX_FEED_ENERGY + ")";
+    }
+    if (elBossProgress) {
+      const step = game.level % 5 === 0 ? 5 : game.level % 5;
+      elBossProgress.innerHTML = "";
+      for (let i = 1; i <= 5; i++) {
+        const point = document.createElement("span");
+        point.className = "boss-progress-point" +
+          (i < step ? " completed" : "") +
+          (i === step ? " current" : "") +
+          (i === 5 ? " boss" : "");
+        point.innerHTML = i === 5 ? getSVG("boss_dragon") : getSVG("level_star");
+        elBossProgress.appendChild(point);
+      }
+    }
     elBattleBtnIcon.innerHTML = getSVG("battle_sword");
     elBattleBtnText.textContent = game.campaignCompleted ?
       window.t("campaign_completed") : window.t("battle_btn");
@@ -339,7 +363,7 @@ document.addEventListener("DOMContentLoaded", function () {
           '<span class="upgrade-icon">' + getSVG(item.icon) + '</span>' +
           '<div>' +
             '<div class="upgrade-name">' + window.t(item.labelKey) + '</div>' +
-            '<div class="upgrade-lvl">' + window.t("lvl_short") + ' ' + currentStatLvl + '/' + maxStatLvl + '</div>' +
+            '<div class="upgrade-lvl">' + window.t("lvl_short") + ' ' + currentStatLvl + '/' + maxStatLvl + ' (+' + Math.round((maxStatLvl > 1 ? (currentStatLvl - 1) / (maxStatLvl - 1) : currentStatLvl) * 100) + '%)</div>' +
           '</div>' +
         '</div>';
 
@@ -358,13 +382,30 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       });
 
-      row.appendChild(btn);
+            row.appendChild(btn);
       elUpgradesList.appendChild(row);
     });
+
+    // Endgame sink: buy random pet duplicate (update button state)
+    if (elBtnBuyPet) {
+      elBtnBuyPet.disabled = game.feedPoints < BUY_PET_COST;
+      elBtnBuyPet.innerHTML = getSVG("meat") + " " + window.t("buy_pet_btn").replace("{cost}", BUY_PET_COST);
+    }
   }
 
   // Клик по кнопке "Кормить"
   elBtnFeed.addEventListener("click", function () {
+    game.updateEnergy();
+    if (game.feedEnergy <= 0) {
+      if (window.PokiBridge) {
+        window.PokiBridge.showRewarded(function () {
+          game.refillEnergy();
+          window.SoundFX.playUpgrade();
+          renderAll();
+        });
+      }
+      return;
+    }
     const before = game.feedPoints;
     game.feedPet();
     const gained = game.feedPoints - before;
@@ -411,6 +452,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (event.repeat || !(event.ctrlKey || event.metaKey) || !event.shiftKey ||
       !event.altKey || event.code !== "KeyA") return;
     event.preventDefault();
+    if (!(window.PokiBridge && window.PokiBridge.isMock)) return;
     if (elAdminModal.classList.contains("hidden")) {
       openAdminPanel();
     } else {
@@ -492,6 +534,46 @@ document.addEventListener("DOMContentLoaded", function () {
     setAdminStatus(window.t("admin_level_success").replace("{level}", level), false);
   });
 
+  // Покупка случайного питомца (endgame sink)
+  if (elBtnBuyPet) {
+    elBtnBuyPet.addEventListener("click", function () {
+      const res = game.buyPetDuplicate();
+      if (!res || !res.success) return;
+      const unlocked = res.unlocked;
+      const labelKey = unlocked.isNewPet ? "newPet" :
+                       unlocked.leveledUp ? "pet_level_up" :
+                       unlocked.maxed ? "pet_max_level" : "pet_duplicate";
+
+      // Звук по типу награды
+      if (unlocked.isNewPet) window.SoundFX.playNewPet();
+      else if (unlocked.leveledUp) window.SoundFX.playLevelUp();
+      else if (unlocked.rarity === "legendary") window.SoundFX.playLegendary();
+      else window.SoundFX.playDuplicate();
+
+      // Тост с результатом
+      if (elBuyPetResult) {
+        elBuyPetResult.classList.remove("hidden", "fade-out");
+        const color = unlocked.rarityColor || "#94a3b8";
+        elBuyPetResult.style.borderColor = color;
+        elBuyPetResult.style.color = color;
+        elBuyPetResult.style.backgroundColor = color + "22";
+        elBuyPetResult.innerHTML = getSVG(unlocked.id, "svg-icon") + " " +
+          window.t(labelKey) + " · " + window.t(unlocked.nameKey) +
+          " (" + window.t(unlocked.rarityNameKey) + ")";
+        clearTimeout(elBuyPetResult._hideTimer);
+        elBuyPetResult._hideTimer = setTimeout(function () {
+          elBuyPetResult.classList.add("fade-out");
+          setTimeout(function () {
+            elBuyPetResult.classList.add("hidden");
+            elBuyPetResult.classList.remove("fade-out");
+          }, 300);
+        }, 3500);
+      }
+
+      renderAll();
+    });
+  }
+
   window.refreshHangarUI = renderAll;
 
   // Кнопка "Бой" запускает воздушную арену
@@ -526,4 +608,13 @@ document.addEventListener("DOMContentLoaded", function () {
   window.PokiBridge.init().then(function () {
     window.PokiBridge.gameLoadingFinished();
   });
+
+  window.setInterval(function () {
+    const beforeEnergy = game.feedEnergy;
+    game.updateEnergy();
+    if (game.feedEnergy !== beforeEnergy) {
+      game.save();
+      renderAll();
+    }
+  }, 1000);
 });

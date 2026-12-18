@@ -5,7 +5,7 @@ const SHOT_LEAD_FACTOR = 0.35;
 const TURBO_OWL_LEAD_FACTOR = 0.65;
 const CRITICAL_DAMAGE_MULTIPLIER = 2;
 const BOSS_LEVEL_INTERVAL = 5;
-const BOSS_POWER_MULTIPLIER = 1.5;
+const BOSS_POWER_MULTIPLIER = 1.3;
 const FINAL_BOSS_LEVEL = window.MAX_GAME_LEVEL || 100;
 
 class SkyBattle {
@@ -22,6 +22,12 @@ class SkyBattle {
     this.finalStormAttack = null;
     this._x2TotalReward = 0;
     this.pendingDefeatAd = false;
+    this.particles = [];
+    this.bgClouds = [];
+    this.trailAccumulator = 0;
+    this.bossPatternLevel = 0;
+    this.fanShotCooldown = 3.2;
+    this.stormWallCooldown = 4;
     this._initDOM();
     this._initEvents();
   }
@@ -91,6 +97,22 @@ class SkyBattle {
     const lvl = Math.max(1, Math.min(FINAL_BOSS_LEVEL, game.level || 1));
     this.isFinalBoss = lvl >= FINAL_BOSS_LEVEL;
     this.isBoss = this.isFinalBoss || lvl % BOSS_LEVEL_INTERVAL === 0;
+    this.bossPatternLevel = this.isBoss && !this.isFinalBoss ? lvl % 15 : 0;
+    this.fanShotCooldown = 3.2;
+    this.stormWallCooldown = 4;
+    this.particles = [];
+    this.trailAccumulator = 0;
+    this.bgClouds = [];
+    for (let i = 0; i < 7; i++) {
+      const size = 60 + Math.random() * 80;
+      this.bgClouds.push({
+        x: Math.random() * (w + 200),
+        y: 90 + Math.random() * Math.max(120, h - 180),
+        size,
+        alpha: 0.15 + Math.random() * 0.2,
+        vx: -(40 + Math.random() * 70)
+      });
+    }
     this.overlay.classList.toggle("boss-fight", this.isBoss);
     this.overlay.classList.toggle("final-boss-fight", this.isFinalBoss);
     this.overlay.querySelector("#b-you").textContent = window.t("you");
@@ -108,9 +130,9 @@ class SkyBattle {
       game.getPetUpgradeInfo(game.activePetId) : { level: 1, bonusPercent: 0 };
     const petPowerMultiplier = 1 + petUpgrade.bonusPercent / 100;
 
-    this.player = { x: Math.max(70, w * 0.16), y: h * 0.5, vy: 0, hp: 80 + ar * 30, maxHp: 80 + ar * 30, lift: 520 + sp * 55, dmg: 10 + wp * 6, rate: Math.max(0.28, 0.72 - sp * 0.03), icon: pet.icon };
-    const enemyHp = lvl <= 20 ? 70 + lvl * 28 : 630 + (lvl - 20) * 8;
-    const enemyDamage = lvl <= 10 ? 7 + lvl * 3.5 : Math.min(42 + (lvl - 10) * 0.28, 65);
+    this.player = { x: Math.max(70, w * 0.16), y: h * 0.5, vy: 0, hp: 80 + ar * 30, maxHp: 80 + ar * 30, lift: 500 + sp * 45, dmg: 10 + wp * 6, rate: Math.max(0.32, 0.72 - sp * 0.025), icon: pet.icon };
+    const enemyHp = lvl <= 20 ? 70 + lvl * 28 : 630 + (lvl - 20) * 12;
+    const enemyDamage = lvl <= 10 ? 7 + lvl * 3.5 : Math.min(42 + (lvl - 10) * 0.4, 80);
     const enemyRate = Math.max(0.55, 1.15 - lvl * 0.03);
     this.enemy = {
       x: w - Math.max(70, w * 0.16),
@@ -119,8 +141,8 @@ class SkyBattle {
       hp: this.isBoss ? enemyHp * BOSS_POWER_MULTIPLIER : enemyHp,
       maxHp: this.isBoss ? enemyHp * BOSS_POWER_MULTIPLIER : enemyHp,
       dmg: this.isBoss ? enemyDamage * BOSS_POWER_MULTIPLIER : enemyDamage,
-      rate: this.isFinalBoss ? Math.max(0.65, enemyRate / BOSS_POWER_MULTIPLIER) :
-        this.isBoss ? Math.max(0.35, enemyRate / BOSS_POWER_MULTIPLIER) : enemyRate,
+      rate: this.isFinalBoss ? Math.max(0.75, enemyRate / BOSS_POWER_MULTIPLIER) :
+        this.isBoss ? Math.max(0.55, enemyRate / BOSS_POWER_MULTIPLIER) : enemyRate,
       icon: this.isFinalBoss ? "storm_eater" : this.isBoss ? "boss_dragon" : ENEMIES[(lvl - 1) % ENEMIES.length],
       flashAlpha: 0
     };
@@ -129,6 +151,8 @@ class SkyBattle {
     this.time = this.isFinalBoss ? 40 : this.isBoss ? 20 : regularBattleTime;
     this.feedGot = 0; this.pressing = false;
     this.shots = []; this.clouds = []; this.foods = [];
+    this.particles = [];
+    this.trailAccumulator = 0;
     this.playerShootTimer = 0.2; this.enemyShootTimer = 0.6; this.tSpawn = 0.5;
     this.running = true; this.lastT = performance.now();
     this.elapsed = 0;
@@ -148,8 +172,8 @@ class SkyBattle {
       this.petBonuses[pet.bonusStat] = pet.bonusValue * petPowerMultiplier;
     }
     this.player.dmg = Math.max(1, (10 + wp * 6) * this.petBonuses.damageMultiplier);
-    const baseRate = Math.max(0.28, 0.72 - sp * 0.03);
-    this.player.rate = Math.max(0.28, baseRate / (1 + this.petBonuses.attackSpeed));
+    const baseRate = Math.max(0.32, 0.72 - sp * 0.025);
+    this.player.rate = baseRate / (1 + this.petBonuses.attackSpeed);
     this.player.critChance = Math.min(1, this.petBonuses.criticalChance);
     this.player.leadFactor = this.petBonuses.attackSpeed > 0 ? TURBO_OWL_LEAD_FACTOR : SHOT_LEAD_FACTOR;
     this.player.petLevel = petUpgrade.level;
@@ -184,6 +208,23 @@ class SkyBattle {
     const w = this.canvas.width, h = this.canvas.height;
     this.elapsed += dt;
     this.time -= dt;
+    this._updateParticles(dt);
+    this._updateBgClouds(dt, w);
+    this.trailAccumulator += dt;
+    if (this.trailAccumulator >= 0.05) {
+      this.trailAccumulator = 0;
+      this.particles.push({
+        x: this.player.x - 34,
+        y: this.player.y + 16 + (Math.random() - 0.5) * 8,
+        vx: -55 - Math.random() * 35,
+        vy: (Math.random() - 0.5) * 18,
+        radius: 3 + Math.random() * 2,
+        life: 0.34,
+        maxLife: 0.34,
+        color: Math.random() > 0.5 ? "#7dd3fc" : "#bae6fd",
+        trail: true
+      });
+    }
     if (this.shakeTime > 0) {
       this.shakeTime = Math.max(0, this.shakeTime - dt);
     }
@@ -213,7 +254,9 @@ class SkyBattle {
     this.player.vy = Math.max(-420, Math.min(420, this.player.vy));
     this.player.y = Math.max(85, Math.min(h - 65, this.player.y + this.player.vy * dt));
 
-    this.enemy.phase += dt * 2.2;
+    const rageActive = this.isBoss && !this.isFinalBoss &&
+      this.bossPatternLevel === 0 && this.enemy.hp < this.enemy.maxHp * 0.5;
+    this.enemy.phase += dt * 2.2 * (rageActive ? 1.35 : 1);
     this.enemy.y = h * 0.5 + Math.sin(this.enemy.phase) * (h * 0.28);
 
     if (this.isFinalBoss) {
@@ -253,6 +296,43 @@ class SkyBattle {
       }
     }
 
+    if (this.isBoss && !this.isFinalBoss) {
+      if (this.bossPatternLevel === 5) {
+        this.fanShotCooldown -= dt;
+        if (this.fanShotCooldown <= 0) {
+          this.fanShotCooldown = 3.2;
+          [-18, 0, 18].forEach((angle) => {
+            const radians = angle * Math.PI / 180;
+            this.shots.push({
+              p: false,
+              x: this.enemy.x - 28,
+              y: this.enemy.y,
+              vx: -480 * Math.cos(radians),
+              vy: -480 * Math.sin(radians),
+              dmg: this.enemy.dmg,
+              c: "#dc2626",
+              critical: false
+            });
+          });
+        }
+      } else if (this.bossPatternLevel === 10) {
+        this.stormWallCooldown -= dt;
+        if (this.stormWallCooldown <= 0) {
+          this.stormWallCooldown = 4;
+          const freeLane = Math.floor(Math.random() * 3);
+          for (let lane = 0; lane < 3; lane++) {
+            this.clouds.push({
+              x: w + 40,
+              y: h / 6 + lane * h / 3,
+              vx: -(220 + Math.random() * 40),
+              safe: lane === freeLane,
+              wall: true
+            });
+          }
+        }
+      }
+    }
+
     if ((this.playerShootTimer -= dt) <= 0) {
       this.playerShootTimer = this.player.rate;
       window.SoundFX.playShoot();
@@ -274,7 +354,9 @@ class SkyBattle {
       });
     }
     if ((this.enemyShootTimer -= dt) <= 0) {
-      this.enemyShootTimer = this.enemy.rate;
+      const rageActive = this.isBoss && !this.isFinalBoss &&
+        this.bossPatternLevel === 0 && this.enemy.hp < this.enemy.maxHp * 0.5;
+      this.enemyShootTimer = rageActive ? this.enemy.rate * 0.65 : this.enemy.rate;
       const x = this.enemy.x - 28;
       const vx = -480;
       const flightTime = (this.player.x - x) / vx;
@@ -298,6 +380,7 @@ class SkyBattle {
         this.enemy.hp -= s.dmg; this.shots.splice(i, 1);
         this.enemy.flashAlpha = 1;
         this.shakeTime = 0.25;
+        this._spawnHitParticles(s.x, s.y, ["#fef08a", "#fbbf24", "#fb923c"]);
         window.SoundFX.playHit();
         if (s.critical) window.SoundFX.playCritical();
         if (this.enemy.hp <= 0) { this.enemy.hp = 0; this._hud(); this._end(true); return; }
@@ -305,6 +388,7 @@ class SkyBattle {
         this.player.hp -= s.dmg; this.shots.splice(i, 1);
         this.shakeTime = 0.25;
         this.flashAlpha = 0.35;
+        this._spawnHitParticles(s.x, s.y, ["#bae6fd", "#7dd3fc", "#38bdf8"]);
         window.SoundFX.playHit();
         if (this.player.hp <= 0) { this.player.hp = 0; this._hud(); this._end(false); return; }
       } else if (s.x < -50 || s.x > w + 50) {
@@ -314,11 +398,16 @@ class SkyBattle {
 
     for (let i = this.clouds.length - 1; i >= 0; i--) {
       const c = this.clouds[i]; c.x += c.vx * dt;
+      if (c.safe) {
+        if (c.x < -60) this.clouds.splice(i, 1);
+        continue;
+      }
       if (Math.hypot(c.x - this.player.x, c.y - this.player.y) < 42) {
         this.player.hp -= 14; this.clouds.splice(i, 1);
         // Screen shake on cloud collision
         this.shakeTime = 0.25;
         this.flashAlpha = 0.35;
+        this._spawnHitParticles(c.x, c.y, ["#bae6fd", "#67e8f9", "#38bdf8"]);
         window.SoundFX.playThunder();
         if (this.player.hp <= 0) { this.player.hp = 0; this._hud(); this._end(false); return; }
       } else if (c.x < -60) this.clouds.splice(i, 1);
@@ -331,6 +420,62 @@ class SkyBattle {
       } else if (f.x < -60) this.foods.splice(i, 1);
     }
     this._hud();
+  }
+
+  _spawnHitParticles(x, y, colors) {
+    for (let i = 0; i < 7; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 70 + Math.random() * 170;
+      const life = 0.3;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        radius: 3 + Math.random() * 3,
+        life,
+        maxLife: life,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        trail: false
+      });
+    }
+  }
+
+  _updateParticles(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const particle = this.particles[i];
+      particle.life -= dt;
+      if (particle.life <= 0) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      if (!particle.trail) particle.vy += 90 * dt;
+      particle.radius *= particle.trail ? 0.985 : 0.995;
+    }
+  }
+
+  _updateBgClouds(dt, width) {
+    this.bgClouds.forEach((cloud) => {
+      cloud.x += cloud.vx * dt;
+      if (cloud.x + cloud.size / 2 < 0) {
+        cloud.x = width + cloud.size / 2 + Math.random() * 160;
+      }
+    });
+  }
+
+  _drawParticles(ctx) {
+    this.particles.forEach((particle) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife) *
+        (particle.trail ? 0.42 : 0.92);
+      ctx.fillStyle = particle.color;
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, Math.max(1, particle.radius), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
   }
 
   _hud() {
@@ -379,16 +524,32 @@ class SkyBattle {
       ctx.translate(shakeX, shakeY);
     }
 
+    this.bgClouds.forEach((cloud) => {
+      ctx.save();
+      ctx.globalAlpha = cloud.alpha;
+      window.GameSprites.drawOnCanvas(ctx, "cloud_bg", cloud.x, cloud.y, cloud.size);
+      ctx.restore();
+    });
+
     this.foods.forEach((f) => window.GameSprites.drawOnCanvas(ctx, "meat", f.x, f.y, 30));
-    this.clouds.forEach((c) => window.GameSprites.drawOnCanvas(ctx, "storm_cloud", c.x, c.y, 50));
+    this.clouds.forEach((c) => {
+      if (!c.safe) window.GameSprites.drawOnCanvas(ctx, "storm_cloud", c.x, c.y, 50);
+    });
     this._drawFinalStormAttack(ctx, w, h);
+    this._drawParticles(ctx);
 
     this.shots.forEach((s) => {
       const sprite = s.critical ? "bullet_crit" : s.p ? "bullet_player" : "bullet_enemy";
       window.GameSprites.drawOnCanvas(ctx, sprite, s.x, s.y, s.critical ? 20 : 16);
     });
 
-    window.GameSprites.drawOnCanvas(ctx, "ufo_player", this.player.x, this.player.y + 14, 60);
+    const tilt = Math.max(-0.35, Math.min(0.35, this.player.vy / 900));
+    ctx.save();
+    ctx.translate(this.player.x, this.player.y + 14);
+    ctx.rotate(tilt);
+    window.GameSprites.drawOnCanvas(ctx, "ufo_player", 0, 0, 60);
+    ctx.restore();
+
     if (!this.isFinalBoss) window.GameSprites.drawOnCanvas(ctx, "ufo_enemy", this.enemy.x, this.enemy.y + 14, 60);
     if (this.isBoss && !this.isFinalBoss) {
       ctx.beginPath();
@@ -396,20 +557,33 @@ class SkyBattle {
       ctx.strokeStyle = "rgba(245, 158, 11, 0.9)";
       ctx.lineWidth = 5;
       ctx.stroke();
+
+      const rageActive = this.bossPatternLevel === 0 && this.enemy.hp < this.enemy.maxHp * 0.5;
+      if (rageActive) {
+        ctx.save();
+        ctx.globalAlpha = 0.55 + Math.sin(this.elapsed * 5) * 0.18;
+        ctx.beginPath();
+        ctx.arc(this.enemy.x, this.enemy.y + 4, 48 + Math.sin(this.elapsed * 6) * 5, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 8;
+        ctx.shadowColor = "#ef4444";
+        ctx.shadowBlur = 20;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
-    window.GameSprites.drawOnCanvas(ctx, this.player.icon, this.player.x, this.player.y - 20, 30);
+    ctx.save();
+    ctx.translate(this.player.x, this.player.y - 20);
+    ctx.rotate(tilt);
+    window.GameSprites.drawOnCanvas(ctx, this.player.icon, 0, 0, 30);
+    ctx.restore();
     if (this.isFinalBoss) {
       this._drawFinalBoss(ctx);
     } else {
-      window.GameSprites.drawOnCanvas(ctx, this.enemy.icon, this.enemy.x, this.enemy.y - 12, this.isBoss ? 80 : 50);
-    }
-    if (this.enemy.flashAlpha > 0) {
-      ctx.save();
-      ctx.globalAlpha = this.enemy.flashAlpha;
-      ctx.fillStyle = "#fff";
-      const flashSize = this.isBoss ? 88 : 64;
-      ctx.fillRect(this.enemy.x - flashSize / 2, this.enemy.y - flashSize / 2, flashSize, flashSize);
-      ctx.restore();
+      const enemySize = this.isBoss ? 80 : 50;
+      const enemyScale = this.enemy.flashAlpha > 0 ? 1.12 : 1;
+      window.GameSprites.drawOnCanvas(ctx, this.enemy.icon, this.enemy.x, this.enemy.y - 12,
+        enemySize * enemyScale);
     }
     if (this.shakeTime > 0) ctx.restore();
   }
@@ -418,7 +592,8 @@ class SkyBattle {
     ctx.save();
     ctx.translate(this.enemy.x, this.enemy.y - 12);
     const pulse = 1 + Math.sin(this.elapsed * 3) * 0.04;
-    ctx.scale(pulse, pulse);
+    const hitScale = this.enemy.flashAlpha > 0 ? 1.12 : 1;
+    ctx.scale(pulse * hitScale, pulse * hitScale);
     for (let i = 0; i < 3; i++) {
       ctx.save();
       ctx.rotate(this.elapsed * (i % 2 === 0 ? 0.55 : -0.4) + i * 2.1);
@@ -530,7 +705,8 @@ class SkyBattle {
       this.game.consecutiveLosses = (this.game.consecutiveLosses || 0) + 1;
       this.pendingDefeatAd = this.game.consecutiveLosses % 2 === 0;
       window.SoundFX.playLose();
-      reward = Math.floor((this.feedGot / 2) * this.petBonuses.feedPointsMultiplier);
+      const minLossReward = 3 + Math.floor(this.game.level * 1.5);
+      reward = Math.max(minLossReward, Math.floor((this.feedGot / 2) * this.petBonuses.feedPointsMultiplier));
       this.game.feedPoints += reward;
       elIco.innerHTML = window.GameSprites.getSVG("explosion");
       elTitle.textContent = isTimeout ? window.t("defeat_by_time") : window.t("defeat");

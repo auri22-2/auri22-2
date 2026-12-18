@@ -342,6 +342,64 @@ body.final-boss-menu {
   box-shadow: 0 2px 0 #15803d;
 }
 
+.btn-feed.energy-empty {
+  background: linear-gradient(180deg, #fbbf24 0%, #f97316 100%);
+  box-shadow: 0 6px 0 #c2410c, 0 10px 18px rgba(249, 115, 22, 0.32);
+  font-size: 1rem;
+}
+
+.btn-feed.energy-empty:active {
+  box-shadow: 0 2px 0 #c2410c;
+}
+
+.boss-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  margin: 2px 0;
+}
+
+.boss-progress-point {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #cbd5e1;
+  border-radius: 50%;
+  background: rgba(241, 245, 249, 0.95);
+  opacity: 0.72;
+  transition: transform 0.18s, opacity 0.18s, border-color 0.18s;
+}
+
+.boss-progress-point .svg-icon {
+  width: 15px;
+  height: 15px;
+}
+
+.boss-progress-point.completed {
+  border-color: #22c55e;
+  background: #dcfce7;
+  opacity: 1;
+}
+
+.boss-progress-point.current {
+  border-color: #38bdf8;
+  background: #e0f2fe;
+  opacity: 1;
+  transform: scale(1.12);
+  box-shadow: 0 3px 8px rgba(14, 165, 233, 0.22);
+}
+
+.boss-progress-point.boss {
+  border-radius: 8px;
+  border-color: #f59e0b;
+  background: #fef3c7;
+}
+
 .btn-icon .svg-icon {
   width: 1.25em;
   height: 1.25em;
@@ -1012,6 +1070,56 @@ body.final-boss-menu {
   white-space: nowrap;
 }
 
+/* Кнопка покупки питомца */
+.btn-buy-pet {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 2px solid #fcd34d;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #fef3c7, #fde68a);
+  color: #92400e;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.btn-buy-pet:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.25);
+}
+.btn-buy-pet:active:not(:disabled) { transform: translateY(1px); }
+.btn-buy-pet:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+  color: #64748b;
+}
+.btn-buy-pet .svg-icon { width: 1.2em; height: 1.2em; }
+
+.buy-pet-result {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: opacity 0.3s;
+}
+.buy-pet-result.hidden { display: none; }
+.buy-pet-result.fade-out { opacity: 0; }
+
 .battle-result {
   position: absolute;
   top: 50%;
@@ -1053,3 +1161,66 @@ body.final-boss-menu {
   white-space: pre-line;
 }
 .res-pet.hidden { display: none; }
+
+/* Компактная сетка ангара, чтобы кнопка Бой никогда не обрезалась */
+.app-container {
+  padding: 10px 16px;
+  gap: 8px;
+}
+
+.hangar-grid {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  gap: 12px;
+}
+
+.card {
+  padding: 12px 14px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.drone-wrapper {
+  height: 110px;
+}
+
+.btn-feed {
+  padding: 10px 16px;
+  font-size: 1.05rem;
+}
+
+.pet-drop-info {
+  padding: 6px 8px;
+  font-size: 0.72rem;
+}
+
+.btn-pet-index,
+.btn-buy-pet {
+  padding: 7px 12px;
+  margin-top: 6px;
+}
+
+/* Аккуратная кнопка звука в шапке */
+#sound-toggle-btn {
+  border: 2px solid #bae6fd;
+  background: #f0f9ff;
+  border-radius: 999px;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-left: 4px;
+}
+
+.bottom-bar {
+  flex: 0 0 auto;
+  padding-bottom: 4px;
+}
+
+.btn-battle {
+  padding: 12px 24px;
+  font-size: 1.25rem;
+}
